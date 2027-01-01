@@ -327,7 +327,9 @@ def sinais_concurso_a_concurso(
     explica. Tudo usa só o histórico anterior a cada concurso.
 
     `acertos_jogo` traduz isso em acertos: a média do jogo montado, em cada
-    concurso, com as `escolher` dezenas de sinal mais alto até ali."""
+    concurso, com as `escolher` dezenas de sinal mais alto até ali.
+    `acima_do_acaso` diz se essa média passou do acaso por mais que a margem de
+    95%; dentro dela, a diferença é empate."""
     cfg = lotteries.get_loteria(loteria)
     pool = lotteries.numbers(cfg)
     sorteadas_por_concurso, total, k = cfg["sorteadas"], cfg["total"], cfg["escolher"]
@@ -369,14 +371,17 @@ def sinais_concurso_a_concurso(
     resultado = {}
     for nome, a in acum.items():
         z = a["soma"] / sqrt(a["var"]) if a["var"] else 0.0
+        media_jogo = a["acertos"] / a["n"] if a["n"] else esperado
+        # quanto a média do jogo varia só por sorte nesses concursos (95%)
+        margem = 1.96 * desvio / sqrt(a["n"]) if a["n"] else None
         resultado[nome] = {
             "z": round(z, 2),
             "nivel": _nivel_sinal(z),
             "concursos": a["n"],
-            "acertos_jogo": round(a["acertos"] / a["n"], 3) if a["n"] else esperado,
+            "acertos_jogo": round(media_jogo, 3),
             "esperado": round(esperado, 3),
-            # quanto a média do jogo varia só por sorte nesses concursos (95%)
-            "margem": round(1.96 * desvio / sqrt(a["n"]), 3) if a["n"] else None,
+            "margem": round(margem, 3) if margem is not None else None,
+            "acima_do_acaso": margem is not None and media_jogo > esperado + margem,
         }
     return {
         "concursos_testados": len(draws) - inicio,

@@ -243,6 +243,57 @@ def maior_sequencia_consecutiva(ds: list[int]) -> int:
     return best
 
 
+def _refinar(
+    jogo: list[int], escolhidos: list[set[int]], cfg: dict, rng: random.Random,
+    aceita=lambda _jogo: True,
+) -> list[int]:
+    """Troca dezenas de `jogo`, uma por vez, enquanto isso baixar a chance de
+    ele premiar no MESMO sorteio que um dos já `escolhidos` (a soma de
+    `_par_premia_junto` sobre os pares, o S2 de `chance_lote`).
+
+    Menos prêmio em dobro = mais sorteios com algum prêmio; o retorno médio não
+    muda. Só mexe no jogo novo, nunca nos anteriores: os 3 primeiros de um lote
+    de 5 continuam sendo o lote de 3, de que o backtest depende.
+
+    `custos[x]` acumula quanto cada dezena x pesa se entrar no jogo, então uma
+    troca custa O(bilhetes x dezenas), e não uma interseção por candidata. As
+    candidatas são embaralhadas para o empate não favorecer dezena nenhuma."""
+    k, total = len(jogo), cfg["total"]
+    m, sd = min(cfg["faixas"]), cfg["sorteadas"]
+    junto = [
+        _par_premia_junto(o, k, m, sd, total) if o >= piso_sobreposicao(k, cfg) else 0.0
+        for o in range(k + 1)
+    ]
+    atual = set(jogo)
+    numeros = lotteries.numbers(cfg)
+    custo = sum(junto[len(atual & e)] for e in escolhidos)
+    while custo > 0:
+        trocas = []
+        for sai in sorted(atual):
+            resto = atual - {sai}
+            base, custos = 0.0, dict.fromkeys(numeros, 0.0)
+            for e in escolhidos:
+                o = len(resto & e)  # no máximo k-1
+                base += junto[o]
+                extra = junto[o + 1] - junto[o]
+                if extra:
+                    for x in e:
+                        custos[x] += extra
+            trocas += [(base + custos[x], sai, x) for x in numeros if x not in atual]
+        rng.shuffle(trocas)
+        trocas.sort(key=lambda t: t[0])
+        for novo, sai, entra in trocas:
+            if novo >= custo - 1e-12:
+                return sorted(atual)
+            candidato = (atual - {sai}) | {entra}
+            if aceita(sorted(candidato)):
+                atual, custo = candidato, novo
+                break
+        else:
+            break
+    return sorted(atual)
+
+
 def gerar(
     draws: list[dict],
     estrategia: str,
@@ -262,7 +313,8 @@ def gerar(
     (o backtest) não recontar tudo a cada pedido. Sem ele, sai de `draws`.
 
     `espalhar` faz cada novo jogo ser o candidato que MENOS se sobrepõe aos já
-    gerados. Só considera os jogos do MESMO pedido — nunca as apostas salvas
+    gerados; no Aleatório, ainda troca dezenas dele para premiar o mínimo junto
+    com os anteriores (`_refinar`). Só considera os jogos do MESMO pedido — nunca as apostas salvas
     pelo usuário.
 
     Medido por enumeração exata dos 3.268.760 sorteios da Lotofácil, 5 jogos
@@ -271,7 +323,7 @@ def gerar(
                               ganha algo   retorno médio   em 2+ bilhetes
         soltos (fórmula)          42,86%         R$ 4,49           9,02%
         gerados sem espalhar   43,1% (2,1)       R$ 4,49     8,8% (1,3)
-        gerados espalhando     47,5% (0,6)       R$ 4,49     5,3% (0,6)
+        gerados espalhando     48,7% (0,1)       R$ 4,49     4,2% (0,1)
 
     Repare na dispersão: sem espalhar, o resultado depende muito de quais
     bilhetes saíram (38% a 46%); espalhando, a variação quase some. O retorno
@@ -281,7 +333,7 @@ def gerar(
     Ou seja: espalhar REDISTRIBUI, não aumenta. O número de bilhetes premiados
     por concurso varia menos: menos concursos sem nada e menos com muitos
     prêmios juntos (com 5 bilhetes isso inclui "2+"; com 20, não — 2+ sobe de
-    64% para 70%, enquanto 5+ cai de 5,4% para 2,2%). O retorno médio é
+    64% para 74%, enquanto 5+ cai de 5,4% para 0,7%). O retorno médio é
     idêntico, porque a esperança da soma de N bilhetes é N vezes a de um,
     independentemente da correlação entre eles. A chance do prêmio principal
     também não muda: são N em C(total, escolher) de qualquer jeito.
@@ -366,6 +418,16 @@ def gerar(
                         break
                 jogo = cand
                 motivos = padrao_popular(jogo, premiadas, cfg)
+        if espalhar and escolhidos and estrategia == "aleatorio" and cfg["faixas"]:
+            # Só no Aleatório: nas outras, trocar dezenas desmancharia a regra
+            # da própria estratégia (pesos, quentes/frias, pares e soma).
+            refinado = _refinar(
+                jogo, escolhidos, cfg, rng,
+                lambda c: tuple(c) not in vistos
+                and not (anti_rateio and padrao_popular(c, premiadas, cfg)),
+            )
+            if refinado != jogo:
+                jogo, motivos = refinado, None
         if motivos is None:
             motivos = padrao_popular(jogo, premiadas, cfg)
 
@@ -677,7 +739,8 @@ def recomendacao(
     Só a estratégia depende do histórico. Uma estratégia com sinal (Frequência
     ou Atrasados) é recomendada quando o sinal dela se confirmou concurso a
     concurso (z ≥ 1,96, ver stats.sinais_concurso_a_concurso) E o jogo montado
-    com ele acertou mais que o acaso; passando as duas, a de sinal mais forte.
+    com ele acertou mais que o acaso além da margem de 95% (dentro dela é
+    empate); passando as duas, a de sinal mais forte.
     Se nenhuma passa, Aleatório puro: as estratégias empatam e ela é a mais
     simples. Balanceado não tem sinal por dezena para testar. Como o teste roda
     sobre o histórico do banco, a recomendação acompanha cada concurso novo.
@@ -689,7 +752,7 @@ def recomendacao(
     candidatas = [
         (s["z"], nome)
         for nome, s in teste["sinais"].items()
-        if s["z"] >= stats.Z_SINAL and s["acertos_jogo"] > s["esperado"]
+        if s["z"] >= stats.Z_SINAL and s["acima_do_acaso"]
     ]
     carteira = odds_carteira(jogos, cfg["code"], espalhar=True)
     com, sem = carteira["qualquer"]["prob"], carteira["qualquer_solto"]["prob"]

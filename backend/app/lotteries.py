@@ -81,6 +81,7 @@ LOTERIAS: dict[str, dict] = {
         "max_roda_completa": 17,   # C(17,15) = 136 jogos
         "max_reduzida": 18,        # C(18,15) = 816 combinações a cobrir
         # Chance de levar ALGUM prêmio com N bilhetes espalhados pelo gerador.
+        # (estratégia Aleatório; refazer se `generator._refinar` ou `gerar` mudar)
         # Aqui a "zona gratuita" (sobreposição <= 6) só é alcançável com 2
         # bilhetes: 15+15 dezenas em 25 forçam 5 coincidências, e a partir de 3
         # bilhetes a média das sobreposições passa de 6 obrigatoriamente. Logo
@@ -89,11 +90,11 @@ LOTERIAS: dict[str, dict] = {
         # por jogo; ver docs §6.5.3). Comparar com bilhetes soltos
         # 1-(1-p)^N: 2 -> 20,06% · 5 -> 42,86% · 12 -> 73,90% · 20 -> 89,34%.
         "carteira_espalhada": {
-            2: 0.211778, 3: 0.309329, 4: 0.395192, 5: 0.471277, 6: 0.540865,
-            7: 0.603113, 8: 0.658365, 9: 0.704695, 10: 0.744911, 11: 0.779138,
-            12: 0.808861, 13: 0.834638, 14: 0.855121, 15: 0.873992,
-            16: 0.892927, 17: 0.908321, 18: 0.920927, 19: 0.931807,
-            20: 0.941096,
+            2: 0.211778, 3: 0.314388, 4: 0.400654, 5: 0.486906, 6: 0.550594,
+            7: 0.614113, 8: 0.671086, 9: 0.717138, 10: 0.761842, 11: 0.796180,
+            12: 0.829786, 13: 0.857923, 14: 0.880037, 15: 0.901684,
+            16: 0.917759, 17: 0.932736, 18: 0.945132, 19: 0.955052,
+            20: 0.964260,
         },
         # Marcar 15 de 25 SEMPRE gera sequências — não cabem 15 dezenas em 25
         # sem encostar. Medido nos 3.657 concursos do seed: 4+ seguidos saem em

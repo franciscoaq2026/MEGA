@@ -484,9 +484,18 @@ depende de como os bilhetes se sobrepõem:
 | Bilhetes | Soltos `1-(1-p)^N` | Espalhados (enumerado) |
 |---|---|---|
 | 2 | 20,06% | 21,18% (= 2p, o teto) |
-| 5 | 42,86% | 47,13% |
-| 12 | 73,90% | 80,89% |
-| 20 | 89,34% | 94,11% |
+| 5 | 42,86% | 48,69% |
+| 12 | 73,90% | 82,98% |
+| 20 | 89,34% | 96,43% |
+
+No **Aleatório**, depois de escolher o candidato que menos repete dezenas, o
+gerador troca dezenas do jogo novo enquanto isso baixar a chance de ele premiar
+junto com um anterior (`_refinar`). Só o jogo novo muda, então os 3 primeiros
+de um lote de 5 seguem sendo o lote de 3 (o backtest depende disso). Ganho na
+Lotofácil sobre o Espalhar antigo: 47,1% → 48,7% com 5 jogos, 74,5% → 76,2% com
+10. Na Mega quase não há o que ganhar: já se estava perto do teto `N·p`. As
+outras estratégias não trocam dezenas, para não desmanchar a própria regra; a
+prévia e a tabela valem para o Aleatório.
 
 `/odds/carteira` é a **prévia** do painel (jogos ao acaso, pela quantidade).
 O `/generate` devolve `carteira` calculada sobre os **jogos gerados**
@@ -501,7 +510,7 @@ com muitos prêmios juntos, com a mesma média. Por isso a tela não diz qual
 opção é "melhor": o quadro do Espalhar mostra, para a quantidade digitada,
 em quantos concursos de cada 100 ficaria sem prêmio com e sem Espalhar
 ("tanto faz" abaixo de 1 de diferença — sempre na Mega; na Lotofácil o efeito
-máximo é com ~10 jogos: 33 contra 26).
+máximo é com ~10 jogos: 33 contra 24).
 
 ### 6.5.3.1 Comparador de mesmo orçamento (`generator.comparar_orcamento`)
 Primeiro quadro da aba **Probabilidades**: o usuário digita quanto quer gastar
@@ -530,7 +539,7 @@ frequência dos prêmios. Referência (testada):
 
 | Gasto | Aposta múltipla | Ganhar algo | Jogos simples espalhados | Ganhar algo |
 | --- | --- | --- | --- | --- |
-| Lotofácil R$ 56 | 16 dezenas | 22,16% | 16 jogos | 89,29% |
+| Lotofácil R$ 56 | 16 dezenas | 22,16% | 16 jogos | 91,78% |
 | Mega R$ 42 | 7 dezenas | 1 em 1.014 | 7 jogos | 1 em 328 |
 
 ### 6.5.3 Recomendação de estratégia (`stats.sinais_concurso_a_concurso`, `generator.recomendacao`)
@@ -551,19 +560,23 @@ segue a normal padrão. Níveis: z ≥ 3 "claro", ≥ 1,96 "fraco", ≤ −1,96
 concurso, com as `escolher` dezenas de sinal mais alto até ali.
 
 Regra: recomenda a estratégia cujo sinal tem z ≥ 1,96 **e** cujo jogo acertou
-mais que o acaso (a de z maior, se as duas passam); senão, Aleatório puro.
+mais que o acaso **além da margem de 95%** (`acima_do_acaso`; a de z maior, se
+as duas passam); senão, Aleatório puro. Antes bastava passar do acaso por
+qualquer valor, e um empate (Mega: 0,603 contra 0,600 ± 0,025) virava
+recomendação da Frequência.
 Balanceado não tem sinal por dezena para testar. A rota guarda o teste por
 loteria até entrar concurso novo, então a recomendação acompanha cada sorteio.
 
-Histórico até o concurso 3814 da Lotofácil / 3075 da Mega (26/10/2026):
+Histórico até o concurso 3867 da Lotofácil / 3099 da Mega (dezembro de 2026):
 
 | | z Frequência | jogo com as mais sorteadas | z Atrasados | jogo com as mais atrasadas | Recomenda |
 | --- | --- | --- | --- | --- | --- |
-| Lotofácil | 3,50 (claro) | 9,033 (acaso 9,000 ± 0,039) | 2,06 (fraco) | 8,998 | Frequência |
-| Mega | 2,50 (fraco) | 0,601 (acaso 0,600 ± 0,025) | −1,28 | 0,580 | Frequência |
+| Lotofácil | 3,33 (claro) | 9,031 (acaso 9,000 ± 0,039) | 2,02 (fraco) | 8,996 | Aleatório |
+| Mega | 2,88 (fraco) | 0,603 (acaso 0,600 ± 0,025) | −1,31 | 0,580 | Aleatório |
 
-O efeito é real nos dois, mas de centésimos de acerto por jogo — em sorteio
-físico, pequenas diferenças entre as bolas bastam para isso. Em 60 históricos
+O sinal da Frequência aparece nos dois, mas vale no máximo centésimos de acerto
+por jogo (em sorteio físico, pequenas diferenças entre as bolas bastam para
+isso) e não se distingue do acaso no jogo montado. Em 60 históricos
 sintéticos honestos, o z de cada sinal tem média ~0 e desvio ~1 (testado).
 
 ### 6.5.4 Qui-quadrado das frequências (`stats.chi_square_frequencias`)

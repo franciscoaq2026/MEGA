@@ -509,10 +509,10 @@ def test_comparar_orcamento_lotofacil_mesmo_dinheiro():
     assert op["multipla"]["principal"]["prob"] == op["espalhados"]["principal"]["prob"]
     assert op["espalhados"]["principal"]["combinacoes"] == 16
     assert op["multipla"]["qualquer"]["pct"] == 22.16
-    assert op["espalhados"]["qualquer"]["pct"] == 89.29  # tabela enumerada
+    assert op["espalhados"]["qualquer"]["pct"] == 91.78  # tabela enumerada
     assert op["soltos"]["qualquer"]["pct"] == 83.32      # 1-(1-p)^16
     assert r["melhor_ganhar_algo"] == "espalhados"
-    assert r["vantagem_sobre_multipla"] == 4.0
+    assert r["vantagem_sobre_multipla"] == 4.1
     # bolão: 10x os jogos, 10x a chance do prêmio principal, mesma cota
     assert op["bolao"]["jogos"] == 160 and op["bolao"]["custo"] == 56.0
     assert op["bolao"]["principal"]["combinacoes"] == 160
@@ -536,3 +536,53 @@ def test_comparar_orcamento_valor_pequeno():
     assert [o["chave"] for o in um["opcoes"]] == ["espalhados"]
     with pytest.raises(ValueError):
         generator.comparar_orcamento(3, "lofa")
+
+
+def _premiam_juntos(jogos, cfg):
+    """Soma, sobre os pares, da chance de premiarem no mesmo sorteio (S2)."""
+    conjuntos = [set(j) for j in jogos]
+    return sum(
+        generator._par_premia_junto(
+            len(a & b), len(a), min(cfg["faixas"]), cfg["sorteadas"], cfg["total"]
+        )
+        for i, a in enumerate(conjuntos) for b in conjuntos[i + 1:]
+    )
+
+
+def test_espalhar_refina_o_aleatorio_e_aumenta_a_chance(monkeypatch):
+    """O refino baixa a chance de dois jogos premiarem juntos, e com isso a de
+    levar algum prêmio sobe (média de 8 lotes de 5 na Lotofácil)."""
+    cfg = lotteries.LOTERIAS["lofa"]
+
+    def lotes():
+        return [
+            [j["dezenas"] for j in generator.gerar(
+                [], "aleatorio", 5, 15, loteria="lofa", espalhar=True, rng=random.Random(s))]
+            for s in range(8)
+        ]
+
+    def chance(ls):
+        return sum(
+            generator.qualquer_medido([set(j) for j in l], cfg, 20_000, random.Random(1)) for l in ls
+        ) / len(ls)
+
+    com = lotes()
+    monkeypatch.setattr(generator, "_refinar", lambda jogo, *_: jogo)
+    sem = lotes()
+    assert sum(_premiam_juntos(l, cfg) for l in com) < sum(_premiam_juntos(l, cfg) for l in sem)
+    assert chance(com) > chance(sem) + 0.005
+    assert abs(chance(com) - cfg["carteira_espalhada"][5]) < 0.01  # a tabela descreve o gerador
+
+
+def test_espalhar_refinado_mantem_as_regras():
+    for loteria, k in (("mega", 6), ("lofa", 15)):
+        draws = db.load_bundled_seed(loteria)[:300]
+        kw = {"loteria": loteria, "espalhar": True, "anti_rateio": True}
+        lote = generator.gerar(draws, "aleatorio", 30, k, rng=random.Random(2), **kw)
+        jogos = [tuple(j["dezenas"]) for j in lote]
+        assert len(set(jogos)) == 30
+        assert all(len(set(j)) == k and list(j) == sorted(j) for j in jogos)
+        assert not any(j["padroes_populares"] for j in lote)
+        # só o jogo novo muda: o começo do lote maior é o lote menor
+        menor = generator.gerar(draws, "aleatorio", 3, k, rng=random.Random(2), **kw)
+        assert menor == lote[:3]

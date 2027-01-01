@@ -535,7 +535,7 @@ function Recomendacao({ cfg, qtdJogos, emUso, onUsar }) {
           `seguinte (${NIVEL_SINAL[sinalEscolhido.nivel]}). Na prática é pouco: um jogo com as ${k} ` +
           `${quais[rec.estrategia]} fez ${num(sinalEscolhido.acertos_jogo, 3)} acertos em média, ` +
           `contra ${num(sinalEscolhido.esperado, 3)} do acaso.`
-        : 'Nenhum padrão do passado se repetiu de forma confiável: as estratégias empatam, e a ' +
+        : 'Nenhuma estratégia acertou mais que o acaso além da margem de erro: elas empatam, e a ' +
           'Aleatório é a mais simples.',
     },
     {
@@ -600,14 +600,17 @@ function Recomendacao({ cfg, qtdJogos, emUso, onUsar }) {
               <li key={id}>
                 • As {nome} saíram mais no concurso seguinte? <strong>{NIVEL_SINAL[s.nivel]}</strong>{' '}
                 — jogo com as {k} {nome}: {num(s.acertos_jogo, 3)} acertos (acaso{' '}
-                {num(s.esperado, 3)}).
+                {num(s.esperado, 3)}
+                {s.margem != null && ` ± ${num(s.margem, 3)}`}):{' '}
+                {s.acima_do_acaso ? 'acima do acaso' : 'não passou do acaso'}.
               </li>
             )
           })}
         </ul>
         <p className="mt-1">
           Regra: o app recomenda a estratégia cujo padrão se confirmou no teste e que também deu
-          mais acertos que o acaso no jogo montado com ele. Se nenhuma passar, Aleatório puro. A
+          mais acertos que o acaso, além da margem de erro (±), no jogo montado com ele. Se nenhuma
+          passar, Aleatório puro. A
           conta é refeita a cada concurso novo; custo, chance e Espalhar não dependem do histórico.
         </p>
       </div>
@@ -918,7 +921,7 @@ export default function GerarJogos() {
               <label className="text-sm">
                 <span className="text-zinc-600 inline-flex items-center gap-1.5">
                   Quantos jogos
-                  <Help text="Quantos bilhetes simples separados gerar (1 a 200). Cada bilhete a mais aumenta a sua chance de verdade, na proporção do que custa: 2 jogos = 2x a chance do prêmio principal. O teto de 200 (~2s de geração) fica bem longe do limite de 60s da função serverless — acima disso o tempo cresce quadrático (cada bilhete novo é comparado com todos os anteriores no espalhamento)." />
+                  <Help text="Quantos bilhetes simples separados gerar (1 a 200). Cada bilhete a mais aumenta a sua chance de verdade, na proporção do que custa: 2 jogos = 2x a chance do prêmio principal. O teto de 200 (até ~5s de geração) fica bem longe do limite de 60s da função serverless — acima disso o tempo cresce quadrático (cada bilhete novo é comparado com todos os anteriores no espalhamento)." />
                 </span>
                 <input
                   type="number"

@@ -121,8 +121,30 @@ def test_sinal_de_dezenas_mais_pesadas_e_recomendado():
     viciado = _historico(25, 15, 700, 1, pesos=lambda x: 1.6 if x <= 5 else 1.0)
     f = stats.sinais_concurso_a_concurso(viciado, "lofa")["sinais"]["frequencia"]
     assert f["z"] > 3 and f["nivel"] == "claro"
-    assert f["acertos_jogo"] > f["esperado"]
+    assert f["acertos_jogo"] > f["esperado"] + f["margem"] and f["acima_do_acaso"]
     assert generator.recomendacao(viciado, 3, "lofa")["estrategia"] == "frequencia"
+
+
+def test_sinal_confirmado_mas_dentro_da_margem_nao_e_recomendado():
+    """Caso real da Mega no concurso 3099: z = 2,88, mas o jogo fez 0,603 contra
+    0,600 ± 0,025. É empate: recomenda Aleatório. Acima da margem, Frequência."""
+    hist = _historico(60, 6, 200, 3)
+    teste = stats.sinais_concurso_a_concurso(hist, "mega")
+    nulo = {**teste["sinais"]["atrasados"], "z": 0.0, "acima_do_acaso": False}
+    freq = {"z": 2.88, "nivel": "fraco", "concursos": 2999, "esperado": 0.6, "margem": 0.025}
+    for acertos, acima, escolhida in ((0.603, False, "aleatorio"), (0.64, True, "frequencia")):
+        f = {**freq, "acertos_jogo": acertos, "acima_do_acaso": acima}
+        t = {**teste, "sinais": {"frequencia": f, "atrasados": nulo}}
+        assert generator.recomendacao(hist, 3, "mega", teste=t)["estrategia"] == escolhida
+
+
+def test_acima_do_acaso_segue_a_margem():
+    for seed in range(20):
+        r = stats.sinais_concurso_a_concurso(_historico(25, 15, 260, seed), "lofa")
+        for s in r["sinais"].values():
+            folga = s["acertos_jogo"] - s["esperado"] - s["margem"]
+            if abs(folga) > 0.002:  # longe do arredondamento
+                assert s["acima_do_acaso"] is (folga > 0), s
 
 
 def test_historico_honesto_quase_sempre_recomenda_aleatorio():
